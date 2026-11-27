@@ -2,7 +2,7 @@ import os
 import base64
 from io import BytesIO
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
@@ -14,7 +14,7 @@ import datetime
 from datetime import date
 from flask import Flask, render_template, request, Response, make_response
 from flask_wtf import FlaskForm
-from wtforms import SubmitField, FloatField, HiddenField
+from wtforms import SubmitField, FloatField, HiddenField, BooleanField
 from wtforms.validators import DataRequired, NumberRange, ValidationError
 from flask_wtf.file import FileField, FileAllowed, FileRequired
 from flask_bootstrap import Bootstrap5
@@ -51,6 +51,10 @@ class BlendForm(FlaskForm):
     alpha = FloatField('Коэффициент смешивания (0 to 1)', validators=[DataRequired(), NumberRange(min=0, max=1)], default=0.5)
     upload1 = FileField('Первое изображение', validators=[FileRequired(), FileAllowed(['jpg', 'png', 'jpeg'])])
     upload2 = FileField('Второе изображение', validators=[FileRequired(), FileAllowed(['jpg', 'png', 'jpeg'])])
+
+    add_timestamp = BooleanField('Добавить дату и время на изображение')
+
+
     # Скрытое поле для токена капчи
     smart_token = HiddenField('Проверка на робота')
     submit = SubmitField('Смешать изображения')
@@ -132,7 +136,30 @@ def net():
 
 
         arr1, arr2, mixed_arr, res_img = process_images(path1, path2, alpha)
-        
+
+        if form.add_timestamp.data:
+            draw = ImageDraw.Draw(res_img)
+            font = ImageFont.truetype(
+                '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 12
+            )
+            timestamp = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
+
+            bbox = draw.textbbox((0, 0), timestamp, font=font)
+            text_width = bbox[2] - bbox[0]
+            text_height = bbox[3] - bbox[1]
+
+            x = res_img.width - text_width - 5
+            y = res_img.height - text_height - 5
+
+            draw.text(
+                (x, y),
+                timestamp,
+                font=font,
+                fill='white',
+                stroke_width=1,
+                stroke_fill='black'
+            )
+
         res_path = os.path.join(static_dir, 'result.png')
         res_img.save(res_path)
         result_image_url = 'result.png'

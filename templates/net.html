@@ -51,6 +51,12 @@
             {{ form.upload2(class="form-control") }}
         </div>
 
+        <!-- Метка даты и времени -->
+        <div class="form-check mb-3">
+            {{ form.add_timestamp(class="form-check-input") }}
+            {{ form.add_timestamp.label(class="form-check-label") }}
+        </div>
+
         <!-- Кнопка -->
         <button type="submit" class="btn btn-primary mt-2">Смешать изображения</button>
     </form>
