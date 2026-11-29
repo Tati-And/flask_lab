@@ -15,7 +15,7 @@ from datetime import date
 from flask import Flask, render_template, request, Response, make_response
 from flask_wtf import FlaskForm
 from wtforms import SubmitField, FloatField, HiddenField, BooleanField
-from wtforms.validators import DataRequired, NumberRange, ValidationError
+from wtforms.validators import InputRequired, NumberRange, ValidationError
 from flask_wtf.file import FileField, FileAllowed, FileRequired
 from flask_bootstrap import Bootstrap5
 from werkzeug.utils import secure_filename
@@ -38,7 +38,7 @@ def init_db():
 init_db()
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-SECRET_KEY = 'secret_key_here'
+SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-only-key')
 app.config['SECRET_KEY'] = SECRET_KEY
 
 # --- КЛЮЧИ ЯНДЕКС SMART CAPTCHA ---
@@ -48,7 +48,7 @@ app.config['YANDEX_CAPTCHA_SERVER_KEY'] = os.environ.get('YANDEX_CAPTCHA_SERVER_
 bootstrap = Bootstrap5(app)
  
 class BlendForm(FlaskForm):
-    alpha = FloatField('Коэффициент смешивания (0 to 1)', validators=[DataRequired(), NumberRange(min=0, max=1)], default=0.5)
+    alpha = FloatField('Коэффициент смешивания (0 to 1)', validators=[InputRequired(), NumberRange(min=0, max=1)], default=0.5)
     upload1 = FileField('Первое изображение', validators=[FileRequired(), FileAllowed(['jpg', 'png', 'jpeg'])])
     upload2 = FileField('Второе изображение', validators=[FileRequired(), FileAllowed(['jpg', 'png', 'jpeg'])])
 
@@ -106,6 +106,19 @@ def make_plot(arr1, arr2, mixed_arr):
     plt.close()
     return plot_url
 
+def load_font(size=12):
+    # пробуем DejaVu по имени и по полному пути, затем шрифт по умолчанию
+    for path in ('DejaVuSans.ttf',
+                 '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'):
+        try:
+            return ImageFont.truetype(path, size)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=size)  # Pillow 10.1 и новее
+    except TypeError:
+        return ImageFont.load_default()
+
 @app.route("/", methods=['GET', 'POST'])
 @app.route("/net", methods=['GET', 'POST'])
 def net():
@@ -139,9 +152,7 @@ def net():
 
         if form.add_timestamp.data:
             draw = ImageDraw.Draw(res_img)
-            font = ImageFont.truetype(
-                '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 12
-            )
+            font = load_font(12)
             timestamp = datetime.datetime.now().strftime("%d.%m.%Y %H:%M:%S")
 
             bbox = draw.textbbox((0, 0), timestamp, font=font)
@@ -191,7 +202,7 @@ def apixml():
     return strfile
 
 # --- ЗАДАНИЕ НА ВЕРИФИКАЦИЮ ---
-VERIFY_TOKEN = 'TUSUR-ANDREEVA-20261108-2A3FC1D3'  
+VERIFY_TOKEN = 'TUSUR-ANDREEVA-20261122-AA0BDF75' 
 
 def normalize_html(html: str) -> str:
     lines = [line.strip() for line in html.split('\n')]
